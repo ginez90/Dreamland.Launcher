@@ -93,7 +93,13 @@ public static class L
         $"Update installed: {files} {(files == 1 ? "file" : "files")} (version {version}).",
         $"Actualización instalada: {files} {(files == 1 ? "archivo" : "archivos")} (versión {version})."
     );
-    public static string ReadyToPlay => T("Pronto para jogar.", "Ready to play.", "Listo para jugar.");
+    public static string TryAgain => T("Tentar de novo", "Try again", "Reintentar");
+    public static string TryAgainTip => T(
+        "O jogo só abre atualizado com o servidor: tentar atualizar de novo",
+        "The game only starts when up to date with the server: try updating again",
+        "El juego solo se abre actualizado con el servidor: intentar actualizar de nuevo"
+    );
+    public static string ReadyToPlay =>T("Pronto para jogar.", "Ready to play.", "Listo para jugar.");
     public static string ReadTheNews => T("Leia as novidades acima.", "Read the news above.", "Lee las novedades de arriba.");
     public static string DetailsInLog => T("Detalhes: Configurações › Ver log", "Details: Settings › View log", "Detalles: Configuración › Ver registro");
     public static string UpdateFailedServer => T(

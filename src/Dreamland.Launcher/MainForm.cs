@@ -17,6 +17,12 @@ public sealed class MainForm : SkinnedForm
     private readonly SkinButton _settings;
     private bool _busy;
 
+    /// <summary>true só depois de uma atualização completa nesta abertura: sem isso o jogo não abre.</summary>
+    private bool _upToDate;
+
+    /// <summary>O botão principal está como "Tentar novamente" (a atualização falhou).</summary>
+    private bool _retry;
+
     private Manifest? _manifest;
     private CancellationTokenSource? _cts;
 
@@ -82,8 +88,9 @@ public sealed class MainForm : SkinnedForm
     {
         base.ApplyTexts();
 
-        _play.Label = L.Play;
-        _play.Tooltip = L.PlayTip;
+        _play.Label = _retry ? L.TryAgain : L.Play;
+        _play.Tooltip = _retry ? L.TryAgainTip : L.PlayTip;
+        _play.Icon = _retry ? Glyph.Sync : Glyph.Play;
         _settings.Tooltip = L.Settings;
 
         _showNews?.Invoke();
@@ -123,6 +130,8 @@ public sealed class MainForm : SkinnedForm
         }
 
         _busy = true;
+        _upToDate = false;
+        ShowRetry(false);
         SetEnabled(_play, false);
         _failed = false;
         _cts = new CancellationTokenSource();
@@ -167,6 +176,8 @@ public sealed class MainForm : SkinnedForm
                 SetStatus(() => L.ReadyToPlay);
             }
 
+            // Daqui em diante a instalação é igual à do servidor: só agora o jogo pode abrir.
+            _upToDate = true;
             SetEnabled(_play, true);
 
             // Com novidades novas, não abre sozinho: o launcher fecharia antes de o jogador ler.
@@ -196,11 +207,8 @@ public sealed class MainForm : SkinnedForm
                 ? () => L.UpdateFailedServer
                 : () => L.UpdateFailed(ex.Message));
 
-            // Sem servidor de update ainda dá para jogar com o que já está instalado.
-            SetEnabled(
-                _play,
-                _manifest != null && File.Exists(FileHash.ResolveInside(_updater.InstallDir, _manifest.Client.Executable))
-            );
+            // Só se joga com a instalação idêntica à do servidor: sem atualizar, o botão vira "Tentar novamente".
+            ShowRetry(true);
         }
         finally
         {
@@ -423,7 +431,19 @@ public sealed class MainForm : SkinnedForm
 
     private void Play()
     {
-        if (_manifest == null || !_play.Enabled)
+        if (!_play.Enabled)
+        {
+            return;
+        }
+
+        if (_retry)
+        {
+            _ = RunAsync(false, _prefs.AutoLaunch);
+            return;
+        }
+
+        // Nunca abre um cliente diferente do servidor (atualização incompleta, falha ou em andamento).
+        if (_manifest == null || !_upToDate || _busy)
         {
             return;
         }
@@ -443,6 +463,17 @@ public sealed class MainForm : SkinnedForm
         {
             MessageBox.Show(this, ex.Message, L.CannotStartGame, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    /// <summary>Troca o botão principal entre "Jogar" e "Tentar novamente".</summary>
+    private void ShowRetry(bool retry)
+    {
+        _retry = retry;
+        _play.Label = retry ? L.TryAgain : L.Play;
+        _play.Tooltip = retry ? L.TryAgainTip : L.PlayTip;
+        _play.Icon = retry ? Glyph.Sync : Glyph.Play;
+        SetEnabled(_play, retry);
+        Invalidate(R(Rectangle.Inflate(PrimarySlot, 2, 2)));
     }
 
     private void Uninstall()

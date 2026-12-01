@@ -11,7 +11,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
 
     <!-- VersÃ£o do launcher. No CI ela vem da tag (v1.2.3); aqui Ã© sÃ³ o padrÃ£o de builds locais. -->
-    <Version>1.0.9</Version>
+    <Version>1.0.10</Version>
 
     <!-- A SignPath sÃ³ assina se estes metadados baterem com o projeto e a release. -->
     <Product>Dreamland Launcher</Product>
