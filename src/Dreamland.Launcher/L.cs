@@ -54,7 +54,23 @@ public static class L
     public static string Website => T("Site", "Website", "Sitio web");
     public static string Forum => T("Fórum", "Forum", "Foro");
     public static string Soon(string name) => T($"{name} em breve", $"{name} coming soon", $"{name} próximamente");
-    public static string NewsTitle => T("Novidades da Atualização", "Update News", "Novedades de la actualización");
+    public static string NewsTitle => T("Avisos / Novidades", "Notices / News", "Avisos / Novedades");
+
+    /// <summary>Para maiúsculas e números no idioma atual.</summary>
+    public static System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.GetCultureInfo(Current switch
+    {
+        Language.English => "en-US",
+        Language.Spanish => "es-ES",
+        _ => "pt-BR"
+    });
+
+    // Área de progresso
+    public static string FileLabel => T("Arquivo", "File", "Archivo");
+    public static string SpeedLabel => T("Velocidade", "Speed", "Velocidad");
+    public static string TimeLeftLabel => T("Tempo restante", "Time left", "Tiempo restante");
+    public static string FilesLabel => T("Arquivos", "Files", "Archivos");
+    public static string BytesOf(string done, string total) => T($"{done} de {total}", $"{done} of {total}", $"{done} de {total}");
+    public static string VerifyFiles => T("Verificar e reparar arquivos", "Verify and repair files", "Verificar y reparar archivos");
     public static string Footer(string shard) => T($"Instalador Oficial do {shard}", $"Official {shard} Installer", $"Instalador oficial de {shard}");
 
     // Patch e Launch
@@ -77,7 +93,13 @@ public static class L
         $"Update installed: {files} {(files == 1 ? "file" : "files")} (version {version}).",
         $"Actualización instalada: {files} {(files == 1 ? "archivo" : "archivos")} (versión {version})."
     );
-    public static string ReadyToPlay => T("Pronto para jogar.", "Ready to play.", "Listo para jugar.");
+    public static string TryAgain => T("Tentar de novo", "Try again", "Reintentar");
+    public static string TryAgainTip => T(
+        "O jogo só abre atualizado com o servidor: tentar atualizar de novo",
+        "The game only starts when up to date with the server: try updating again",
+        "El juego solo se abre actualizado con el servidor: intentar actualizar de nuevo"
+    );
+    public static string ReadyToPlay =>T("Pronto para jogar.", "Ready to play.", "Listo para jugar.");
     public static string ReadTheNews => T("Leia as novidades acima.", "Read the news above.", "Lee las novedades de arriba.");
     public static string DetailsInLog => T("Detalhes: Configurações › Ver log", "Details: Settings › View log", "Detalles: Configuración › Ver registro");
     public static string UpdateFailedServer => T(

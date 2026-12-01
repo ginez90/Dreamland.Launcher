@@ -5,21 +5,24 @@ using System.Runtime.InteropServices;
 namespace Dreamland.Launcher;
 
 /// <summary>
-/// Janela sem borda desenhada inteira em código: o launcher não embute nenhuma imagem. Todas as
-/// posições são dadas num "quadro" fixo de <see cref="ArtWidth"/> x <see cref="ArtHeight"/> e
-/// convertidas pela escala atual, então o layout acompanha DPI e tamanho de tela.
+/// Janela sem borda com a arte do ChaosAge (skin.png, embutida) de fundo. A arte traz a moldura, o
+/// quadro de novidades, o trilho da barra e os ícones; textos, barra, porcentagem e botões são
+/// desenhados por cima em tempo real. Todas as posições são dadas no quadro da arte
+/// (<see cref="ArtWidth"/> x <see cref="ArtHeight"/>) e convertidas pela escala atual, então o
+/// layout acompanha DPI e tamanho de tela. A arte limpa é gerada por tools/clean-skin.ps1.
 /// </summary>
 public abstract class SkinnedForm : Form
 {
     public const int ArtWidth = 1536;
-    public const int ArtHeight = 900;
+    public const int ArtHeight = 1024;
 
     // Tamanho da janela a 100% de zoom: 62,5% do quadro.
     private const float BaseScale = 0.625f;
 
     public static readonly Color Cream = Color.FromArgb(238, 226, 200);
     public static readonly Color Gold = Color.FromArgb(232, 184, 96);
-    public static readonly Color PanelBack = Color.FromArgb(11, 12, 14);
+    /// <summary>Fundo do quadro de novidades na arte: as caixas de texto usam esta cor para se fundir com ele.</summary>
+    public static readonly Color PanelBack = Color.FromArgb(7, 7, 7);
     public static readonly Color DimText = Color.FromArgb(160, 150, 130);
 
     private static readonly Color DarkGold = Color.FromArgb(150, 110, 50);
@@ -42,32 +45,37 @@ public abstract class SkinnedForm : Form
         public const string Close = "";
     }
 
-    // Regiões do quadro.
-    private static readonly int[] MenuTops = [347, 414, 481, 548, 615, 681];
-    protected static Rectangle MenuSlot(int index) => new(48, MenuTops[index], 260, 62);
+    // Regiões da arte (skin.png, 1536x1024).
 
-    private static readonly Rectangle MenuPanel = new(28, 328, 300, 432);
-    private static readonly Rectangle MainPanel = new(342, 340, 1166, 346);
-    protected static readonly Rectangle NewsBox = new(362, 424, 1122, 238);
-    protected static readonly Rectangle PanelTitle = new(378, 358, 900, 48);
+    /// <summary>Botão principal (Jogar / Instalar), à direita do título de status.</summary>
+    protected static readonly Rectangle PrimarySlot = new(1112, 642, 262, 58);
 
-    protected static readonly Rectangle StatusArea = new(380, 708, 1022, 48);
+    /// <summary>Botão de configurações (só o ícone), ao lado do principal.</summary>
+    protected static readonly Rectangle GearSlot = new(1386, 642, 58, 58);
 
-    private static readonly Rectangle ProgressTrack = new(376, 764, 1034, 50);
-    private static readonly Rectangle ProgressInner = new(387, 772, 1012, 34);
-    private static readonly Rectangle PercentArea = new(1418, 762, 104, 52);
-    /// <summary>Tudo que muda junto com o progresso: linha de status, barra e porcentagem.</summary>
-    protected static readonly Rectangle ProgressArea = Rectangle.Union(
-        Rectangle.Union(StatusArea, new Rectangle(376, 760, 1034, 56)),
-        PercentArea
-    );
+    /// <summary>Miolo do quadro "Avisos / Novidades", à esquerda da barra de rolagem desenhada na arte.</summary>
+    protected static readonly Rectangle NewsBox = new(972, 196, 478, 388);
+    protected static readonly Rectangle PanelTitle = new(990, 120, 480, 48);
+    protected static readonly Rectangle ScrollUpArrow = new(1458, 190, 32, 36);
+    protected static readonly Rectangle ScrollDownArrow = new(1458, 530, 32, 38);
 
-    private static readonly Rectangle FooterBand = new(28, 836, 1480, 46);
-    private static readonly Rectangle FooterText = new(330, 836, 876, 46);
-    protected static readonly Rectangle VersionArea = new(1200, 836, 296, 46);
+    private static readonly Rectangle StatusArea = new(420, 644, 684, 52);
+    private static readonly Rectangle FileArea = new(232, 714, 620, 32);
+    private static readonly Rectangle BytesArea = new(860, 714, 436, 32);
+    private static readonly Rectangle ProgressInner = new(224, 777, 1086, 29);
+    private static readonly Rectangle PercentArea = new(1176, 770, 124, 42);
+    private static readonly Rectangle SpeedArea = new(334, 830, 340, 34);
+    private static readonly Rectangle TimeArea = new(706, 830, 370, 34);
+    private static readonly Rectangle FilesArea = new(1096, 830, 360, 34);
 
-    private static readonly Rectangle TitleArea = new(160, 60, 1216, 190);
-    private static readonly Rectangle LanguageChip = new(1284, 16, 94, 44);
+    /// <summary>Tudo que muda junto com o progresso: status, detalhes, barra, porcentagem e estatísticas.</summary>
+    protected static readonly Rectangle ProgressArea = new(222, 640, 1240, 230);
+
+    protected static readonly Rectangle VersionArea = new(52, 966, 400, 28);
+
+    private static readonly Rectangle LanguageChip = new(1206, 30, 86, 42);
+
+    private static readonly Lazy<Image?> Skin = new(LoadSkin);
 
     private readonly List<SkinButton> _buttons = [];
     private readonly SkinButton _minimize;
@@ -92,12 +100,12 @@ public abstract class SkinnedForm : Form
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
 
         _minimize = AddButton(
-            new SkinButton(new Rectangle(1388, 14, 62, 46), () => WindowState = FormWindowState.Minimized)
+            new SkinButton(new Rectangle(1300, 30, 58, 42), () => WindowState = FormWindowState.Minimized)
             {
                 Icon = Glyph.Minimize, Style = SkinButtonStyle.Chrome
             }
         );
-        _close = AddButton(new SkinButton(new Rectangle(1458, 14, 62, 46), Close) { Icon = Glyph.Close, Style = SkinButtonStyle.Chrome });
+        _close = AddButton(new SkinButton(new Rectangle(1366, 30, 58, 42), Close) { Icon = Glyph.Close, Style = SkinButtonStyle.Chrome });
         _language = AddButton(new SkinButton(LanguageChip, () => { }) { OnClickAt = ShowLanguageMenu, Style = SkinButtonStyle.Chrome });
     }
 
@@ -124,18 +132,41 @@ public abstract class SkinnedForm : Form
     {
     }
 
-    /// <summary>Botão de link do menu lateral (Site, Fórum, Discord); sem URL fica desativado.</summary>
-    protected SkinButton AddLink(int slot, string url, string glyph)
+    /// <summary>Links do shard (Site, Fórum, Discord) no menu de configurações; sem URL ficam de fora.</summary>
+    protected void AddLinkItems(ContextMenuStrip menu, LauncherConfig config)
     {
-        var button = AddButton(new SkinButton(MenuSlot(slot), () => OpenUrl(url)) { Icon = glyph });
-        button.Enabled = url.Length > 0;
-        return button;
+        var links = new (string Name, string Url)[] { (L.Website, config.WebsiteUrl), (L.Forum, config.ForumUrl), ("Discord", config.DiscordUrl) };
+        var any = false;
+        foreach (var (name, url) in links)
+        {
+            if (url.Length == 0)
+            {
+                continue;
+            }
+
+            if (!any)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                any = true;
+            }
+
+            menu.Items.Add(name, null, (_, _) => OpenUrl(url));
+        }
     }
 
-    protected static void SetLinkTexts(SkinButton button, string url, string name)
+    /// <summary>Setas da barra de rolagem desenhada na arte: rolam a caixa de texto do quadro.</summary>
+    protected void AddScrollArrows(Control box)
     {
-        button.Label = name;
-        button.Tooltip = url.Length > 0 ? url : L.Soon(name);
+        AddButton(new SkinButton(ScrollUpArrow, () => ScrollBox(box, false)) { Style = SkinButtonStyle.Invisible });
+        AddButton(new SkinButton(ScrollDownArrow, () => ScrollBox(box, true)) { Style = SkinButtonStyle.Invisible });
+    }
+
+    private static void ScrollBox(Control box, bool down)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            SendMessage(box.Handle, 0x115 /* WM_VSCROLL */, down ? 1 /* SB_LINEDOWN */ : 0 /* SB_LINEUP */, 0);
+        }
     }
 
     private void ShowLanguageMenu(Form owner, Rectangle buttonBounds)
@@ -229,35 +260,47 @@ public abstract class SkinnedForm : Form
 
     protected void InvalidateArt(Rectangle art) => Invalidate(R(Rectangle.Inflate(art, 2, 2)));
 
-    /// <summary>Título do painel grande, com um ícone à esquerda.</summary>
-    protected void PaintPanelTitle(Graphics g, string glyph, string title)
+    /// <summary>Título do quadro da direita ("Avisos / Novidades", "Instalação"), centralizado como na arte.</summary>
+    protected void PaintPanelTitle(Graphics g, string title)
     {
-        using var iconFont = ArtFont(30f, FontStyle.Regular, IconFont);
-        DrawShadowText(g, glyph, iconFont, Gold, R(PanelTitle.Left, PanelTitle.Top, 56, PanelTitle.Height), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        using var font = ArtFont(31f);
-        DrawShadowText(g, title, font, Cream, R(PanelTitle.Left + 70, PanelTitle.Top, PanelTitle.Width - 70, PanelTitle.Height), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        var rect = R(PanelTitle);
+        var text = title.ToUpper(L.Culture);
+        using var font = FitFont(g, text, 36f, 22f, rect.Width, FontStyle.Bold);
+        DrawShadowText(g, text, font, Gold, rect, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
-    /// <param name="fraction">0..1, ou null para não mostrar porcentagem.</param>
-    protected void PaintProgress(Graphics g, string status, string detail, float? fraction, Color statusColor)
+    /// <summary>Linha de status, detalhes, barra, porcentagem e estatísticas, nos lugares da arte.</summary>
+    protected void PaintProgress(Graphics g, ProgressView view)
     {
-        var area = R(StatusArea);
-        var statusRect = area;
-
-        if (detail.Length > 0)
+        var statusRect = R(StatusArea);
+        using (var font = FitFont(g, view.Status, 36f, 20f, statusRect.Width))
         {
-            using var small = ArtFont(23f);
-            var detailWidth = TextRenderer.MeasureText(g, detail, small).Width;
-            DrawShadowText(g, detail, small, DimText, area, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-            statusRect.Width = Math.Max(0, area.Width - detailWidth - (int)(24 * _scale));
+            DrawShadowText(g, view.Status, font, view.StatusColor, statusRect, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
-        using (var font = ArtFont(27f))
+        using (var small = ArtFont(22f))
         {
-            DrawShadowText(g, status, font, statusColor, statusRect, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (view.Left.Length > 0)
+            {
+                DrawShadowText(g, view.Left, small, Cream, R(FileArea), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            }
+
+            if (view.Right.Length > 0)
+            {
+                DrawShadowText(g, view.Right, small, Cream, R(BytesArea), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            }
         }
 
-        if (fraction is not { } f)
+        // Estatísticas ao lado dos ícones da arte (download, relógio, arquivos).
+        if (view.ShowStats)
+        {
+            using var stats = ArtFont(23f);
+            DrawShadowText(g, $"{L.SpeedLabel}: {view.Speed}", stats, Cream, R(SpeedArea), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            DrawShadowText(g, $"{L.TimeLeftLabel}: {view.TimeLeft}", stats, Cream, R(TimeArea), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            DrawShadowText(g, $"{L.FilesLabel}: {view.Files}", stats, Cream, R(FilesArea), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+
+        if (view.Fraction is not { } f)
         {
             return;
         }
@@ -267,22 +310,33 @@ public abstract class SkinnedForm : Form
         var width = (int)(inner.Width * f);
         if (width >= 2)
         {
-            var fill = new Rectangle(inner.X, inner.Y, width, inner.Height);
+            var fill = new Rectangle(inner.X, inner.Y, Math.Max(width, inner.Height), inner.Height);
             using var path = Rounded(fill, inner.Height / 2);
-            using var brush = new LinearGradientBrush(fill, Color.FromArgb(250, 214, 130), Color.FromArgb(150, 92, 20), LinearGradientMode.Vertical);
+            using var brush = new LinearGradientBrush(fill, Color.FromArgb(255, 226, 120), Color.FromArgb(214, 140, 18), LinearGradientMode.Vertical);
             g.FillPath(brush, path);
-            using var pen = new Pen(Color.FromArgb(120, 255, 236, 180), 1f);
+
+            // Listras diagonais, como na arte.
+            var state = g.Save();
+            g.SetClip(path);
+            using (var stripes = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(46, 120, 60, 0), Color.Transparent))
+            {
+                g.RenderingOrigin = inner.Location;
+                g.FillPath(stripes, path);
+            }
+
+            g.Restore(state);
+            using var pen = new Pen(Color.FromArgb(150, 255, 240, 190), 1f);
             g.DrawPath(pen, path);
         }
 
-        using var percentFont = ArtFont(30f);
-        DrawShadowText(g, $"{(int)(f * 100)}%", percentFont, Cream, R(PercentArea), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        using var percentFont = ArtFont(34f);
+        DrawShadowText(g, $"{(int)(f * 100)}%", percentFont, Color.White, R(PercentArea), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     protected void PaintVersion(Graphics g, string text)
     {
         using var font = ArtFont(19f);
-        DrawShadowText(g, text, font, DimText, R(VersionArea), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        DrawShadowText(g, text, font, DimText, R(VersionArea), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
     }
 
     private static GraphicsPath Rounded(Rectangle r, int radius)
@@ -365,183 +419,33 @@ public abstract class SkinnedForm : Form
         _background = bmp;
     }
 
-    /// <summary>Fundo, moldura, título, painéis vazios, trilho da barra e rodapé.</summary>
-    private void PaintChrome(Graphics g, Size size)
+    /// <summary>A arte do launcher, esticada para o tamanho atual da janela.</summary>
+    private static void PaintChrome(Graphics g, Size size)
     {
-        var all = new Rectangle(Point.Empty, size);
-        using (var back = new LinearGradientBrush(all, Color.FromArgb(24, 19, 14), Color.FromArgb(8, 8, 9), LinearGradientMode.Vertical))
+        if (Skin.Value is { } skin)
         {
-            g.FillRectangle(back, all);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(skin, new Rectangle(Point.Empty, size));
+            return;
         }
 
-        // Brilho quente atrás do título.
-        var glowRect = R(268, -120, 1000, 480);
-        using (var glowPath = new GraphicsPath())
-        {
-            glowPath.AddEllipse(glowRect);
-            using var glow = new PathGradientBrush(glowPath)
-            {
-                CenterColor = Color.FromArgb(90, 120, 80, 30),
-                SurroundColors = [Color.FromArgb(0, 0, 0, 0)]
-            };
-            g.FillPath(glow, glowPath);
-        }
-
-        // Moldura dupla da janela.
-        using (var outer = new Pen(DarkGold, Math.Max(1f, 3f * _scale)))
-        {
-            g.DrawRectangle(outer, R(6, 6, ArtWidth - 13, ArtHeight - 13));
-        }
-
-        using (var inner = new Pen(DeepGold, Math.Max(1f, 1.5f * _scale)))
-        {
-            g.DrawRectangle(inner, R(14, 14, ArtWidth - 29, ArtHeight - 29));
-        }
-
-        PaintTitle(g);
-        PaintDivider(g, 280);
-
-        PaintPanel(g, MenuPanel);
-        PaintPanel(g, MainPanel);
-
-        // Trilho vazio da barra de progresso.
-        var track = R(ProgressTrack);
-        using (var path = Rounded(track, track.Height / 2))
-        {
-            using var fill = new SolidBrush(Color.FromArgb(14, 13, 12));
-            using var pen = new Pen(DarkGold, Math.Max(1f, 2f * _scale));
-            g.FillPath(fill, path);
-            g.DrawPath(pen, path);
-        }
-
-        // Rodapé.
-        var band = R(FooterBand);
-        using (var bandBrush = new LinearGradientBrush(band, Color.FromArgb(30, 24, 16), Color.FromArgb(14, 12, 10), LinearGradientMode.Vertical))
-        {
-            g.FillRectangle(bandBrush, band);
-        }
-
-        using (var line = new Pen(DeepGold, Math.Max(1f, 1.5f * _scale)))
-        {
-            g.DrawLine(line, band.Left, band.Top, band.Right, band.Top);
-        }
-
-        var footer = L.Footer(_shardName);
-        var footerRect = R(FooterText);
-        using (var footerFont = FitFont(g, footer, 24f, 16f, footerRect.Width))
-        {
-            DrawShadowText(g, footer, footerFont, Cream, footerRect, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        }
+        // Sem a arte (build sem skin.png): fundo escuro liso, o resto da tela continua funcionando.
+        g.Clear(Color.FromArgb(12, 10, 8));
     }
 
-    /// <summary>Nome do shard em letras douradas, reduzido até caber.</summary>
-    private void PaintTitle(Graphics g)
+    private static Image? LoadSkin()
     {
-        var area = R(TitleArea);
-        using var family = new FontFamily("Palatino Linotype");
-        var emSize = 150f * _scale;
-
-        GraphicsPath? path = null;
-        RectangleF bounds = default;
-        for (var attempt = 0; attempt < 12; attempt++)
+        using var stream = typeof(SkinnedForm).Assembly.GetManifestResourceStream("skin.png");
+        if (stream == null)
         {
-            path?.Dispose();
-            path = new GraphicsPath();
-            path.AddString(_shardName, family, (int)FontStyle.Bold, emSize, Point.Empty, StringFormat.GenericTypographic);
-            bounds = path.GetBounds();
-            if (bounds.Width <= area.Width && bounds.Height <= area.Height)
-            {
-                break;
-            }
-
-            emSize *= 0.9f;
+            Log.Warn("skin.png não está embutido no launcher; usando fundo liso.");
+            return null;
         }
 
-        using (path)
-        {
-            using var move = new Matrix();
-            move.Translate(
-                area.Left + (area.Width - bounds.Width) / 2f - bounds.Left,
-                area.Top + (area.Height - bounds.Height) / 2f - bounds.Top
-            );
-            path!.Transform(move);
-
-            var rect = Rectangle.Round(path.GetBounds());
-            rect.Inflate(1, 1);
-
-            using (var shadow = (GraphicsPath)path.Clone())
-            {
-                using var offset = new Matrix();
-                offset.Translate(3f * _scale, 4f * _scale);
-                shadow.Transform(offset);
-                using var shadowBrush = new SolidBrush(Color.FromArgb(160, 0, 0, 0));
-                g.FillPath(shadowBrush, shadow);
-            }
-
-            using var brush = new LinearGradientBrush(rect, Color.FromArgb(255, 236, 170), Color.FromArgb(176, 112, 34), LinearGradientMode.Vertical);
-            g.FillPath(brush, path);
-            using var outline = new Pen(Color.FromArgb(70, 40, 12), Math.Max(1f, 2f * _scale)) { LineJoin = LineJoin.Round };
-            g.DrawPath(outline, path);
-        }
-    }
-
-    /// <summary>Linha dourada com um losango no meio.</summary>
-    private void PaintDivider(Graphics g, int artY)
-    {
-        var y = artY * _scale;
-        var cx = ArtWidth / 2f * _scale;
-        var half = 520f * _scale;
-        using var line = new LinearGradientBrush(
-            new PointF(cx - half, y),
-            new PointF(cx + half, y),
-            Color.FromArgb(0, Gold),
-            Color.FromArgb(0, Gold)
-        )
-        {
-            InterpolationColors = new ColorBlend
-            {
-                Colors = [Color.FromArgb(0, Gold), Gold, Color.FromArgb(0, Gold)],
-                Positions = [0f, 0.5f, 1f]
-            }
-        };
-        using var pen = new Pen(line, Math.Max(1f, 2f * _scale));
-        g.DrawLine(pen, cx - half, y, cx + half, y);
-
-        var d = 9f * _scale;
-        PointF[] diamond = [new(cx, y - d), new(cx + d, y), new(cx, y + d), new(cx - d, y)];
-        using var fill = new SolidBrush(Gold);
-        g.FillPolygon(fill, diamond);
-    }
-
-    private void PaintPanel(Graphics g, Rectangle art)
-    {
-        var rect = R(art);
-        var radius = (int)(14 * _scale);
-        using (var path = Rounded(rect, radius))
-        {
-            using var fill = new SolidBrush(Color.FromArgb(18, 16, 14));
-            g.FillPath(fill, path);
-            using var pen = new Pen(DarkGold, Math.Max(1f, 2.5f * _scale));
-            g.DrawPath(pen, path);
-        }
-
-        var inset = Rectangle.Inflate(rect, -(int)(6 * _scale), -(int)(6 * _scale));
-        using (var innerPath = Rounded(inset, Math.Max(1, radius - (int)(4 * _scale))))
-        {
-            using var pen = new Pen(DeepGold, 1f);
-            g.DrawPath(pen, innerPath);
-        }
-
-        if (art == MainPanel)
-        {
-            // Fundo da área de texto: as caixas da tela usam PanelBack e precisam se fundir com ele.
-            var box = R(Rectangle.Inflate(NewsBox, 6, 6));
-            using var boxPath = Rounded(box, (int)(8 * _scale));
-            using var boxFill = new SolidBrush(PanelBack);
-            using var boxPen = new Pen(DeepGold, 1f);
-            g.FillPath(boxFill, boxPath);
-            g.DrawPath(boxPen, boxPath);
-        }
+        // Copia para a memória: Image.FromStream exige o stream aberto enquanto a imagem existir.
+        using var copy = Image.FromStream(stream);
+        return new Bitmap(copy);
     }
 
     /// <summary>Para mudanças que afetam o fundo (ex.: idioma): refaz o fundo.</summary>
@@ -588,6 +492,19 @@ public abstract class SkinnedForm : Form
             return;
         }
 
+        if (button.Style == SkinButtonStyle.Invisible)
+        {
+            // A seta já está na arte: só um brilho ao passar o mouse.
+            if (hovered)
+            {
+                using var path = Rounded(rect, (int)(6 * _scale));
+                using var glow = new SolidBrush(Color.FromArgb(pressed ? 90 : 50, Gold));
+                g.FillPath(glow, path);
+            }
+
+            return;
+        }
+
         if (button.Style == SkinButtonStyle.Chrome)
         {
             using var path = Rounded(rect, (int)(8 * _scale));
@@ -627,13 +544,15 @@ public abstract class SkinnedForm : Form
         if (button.Icon != null)
         {
             using var iconFont = ArtFont(28f, FontStyle.Regular, IconFont);
-            var iconRect = R(button.Bounds.Left + 14, button.Bounds.Top, 60, button.Bounds.Height);
-            DrawShadowText(g, button.Icon, iconFont, button.Enabled ? Gold : color, iconRect, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            // Sem texto (ex.: engrenagem), o ícone fica no centro do botão.
+            var iconRect = button.Label == null ? rect : R(button.Bounds.Left + 14, button.Bounds.Top, 60, button.Bounds.Height);
+            var iconColor = !button.Enabled ? color : primary ? Cream : Gold;
+            DrawShadowText(g, button.Icon, iconFont, iconColor, iconRect, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
         if (button.Label != null)
         {
-            var textRect = R(button.Bounds.Left + 86, button.Bounds.Top, button.Bounds.Width - 94, button.Bounds.Height);
+            var textRect = R(button.Bounds.Left + 80, button.Bounds.Top, button.Bounds.Width - 94, button.Bounds.Height);
             using var font = FitFont(g, button.Label, 27f, 19f, textRect.Width, primary ? FontStyle.Bold : FontStyle.Regular);
             DrawShadowText(g, button.Label, font, color, textRect, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
@@ -821,8 +740,28 @@ public enum SkinButtonStyle
     Primary,
 
     /// <summary>Botões pequenos do topo (minimizar, fechar, idioma).</summary>
-    Chrome
+    Chrome,
+
+    /// <summary>Área clicável sobre um desenho da própria arte (setas da barra de rolagem).</summary>
+    Invisible
 }
+
+/// <summary>O que a área de progresso mostra agora.</summary>
+/// <param name="Status">Título centralizado (ex.: "Baixando atualização...").</param>
+/// <param name="Left">Texto à esquerda, acima da barra (ex.: "Arquivo: anim.mul").</param>
+/// <param name="Right">Texto à direita, acima da barra (ex.: "12 MB de 300 MB").</param>
+/// <param name="Fraction">0..1, ou null para barra vazia e sem porcentagem.</param>
+public sealed record ProgressView(
+    string Status,
+    Color StatusColor,
+    string Left = "",
+    string Right = "",
+    float? Fraction = null,
+    bool ShowStats = false,
+    string Speed = "--",
+    string TimeLeft = "--",
+    string Files = "0 / 0"
+);
 
 /// <summary>Área clicável desenhada pela janela: ícone (glifo do Windows) e texto.</summary>
 public sealed class SkinButton(Rectangle bounds, Action onClick)
