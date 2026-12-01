@@ -14,11 +14,8 @@ public sealed class MainForm : SkinnedForm
 
     private readonly RichTextBox _news = News.CreateBox(Point.Empty, Size.Empty);
     private readonly SkinButton _play;
-    private readonly SkinButton _verify;
     private readonly SkinButton _settings;
-    private readonly SkinButton _website;
-    private readonly SkinButton _forum;
-    private readonly SkinButton _discord;
+    private bool _busy;
 
     private Manifest? _manifest;
     private CancellationTokenSource? _cts;
@@ -33,13 +30,19 @@ public sealed class MainForm : SkinnedForm
     private UpdateStage? _stage;
     private long _speedStart;
     private long _speedStartBytes;
-    private string _speedText = "";
+    private double _bytesPerSecond;
 
     // Funções, e não textos prontos: ao trocar o idioma, o status é refeito na hora.
     private Func<string> _status = () => L.Connecting;
     private Func<string> _detail = () => "";
+    private Func<string> _left = () => "";
     private float? _fraction;
     private bool _failed;
+
+    private bool _showStats;
+    private string _speed = "--";
+    private string _timeLeft = "--";
+    private string _files = "0 / 0";
 
     public MainForm(LauncherConfig config, string installDir) : base(config)
     {
@@ -49,14 +52,13 @@ public sealed class MainForm : SkinnedForm
         _prefs = Preferences.Load(installDir);
 
         _news.BackColor = PanelBack;
+        // A barra de rolagem é a da arte (setas clicáveis); a roda do mouse também rola.
+        _news.ScrollBars = RichTextBoxScrollBars.None;
         Controls.Add(_news);
+        AddScrollArrows(_news);
 
-        _play = AddButton(new SkinButton(MenuSlot(0), Play) { Icon = Glyph.Play, Style = SkinButtonStyle.Primary, Enabled = false });
-        _verify = AddButton(new SkinButton(MenuSlot(1), () => _ = RunAsync(true, false)) { Icon = Glyph.Sync, Enabled = false });
-        _settings = AddButton(new SkinButton(MenuSlot(2), () => { }) { Icon = Glyph.Settings, OnClickAt = ShowSettings });
-        _website = AddLink(3, config.WebsiteUrl, Glyph.Globe);
-        _forum = AddLink(4, config.ForumUrl, Glyph.People);
-        _discord = AddLink(5, config.DiscordUrl, Glyph.Chat);
+        _play = AddButton(new SkinButton(PrimarySlot, Play) { Icon = Glyph.Play, Style = SkinButtonStyle.Primary, Enabled = false });
+        _settings = AddButton(new SkinButton(GearSlot, () => { }) { Icon = Glyph.Settings, OnClickAt = ShowSettings });
 
         KeyDown += (_, e) =>
         {
@@ -82,13 +84,7 @@ public sealed class MainForm : SkinnedForm
 
         _play.Label = L.Play;
         _play.Tooltip = L.PlayTip;
-        _verify.Label = L.Update;
-        _verify.Tooltip = L.VerifyTip;
-        _settings.Label = L.Settings;
         _settings.Tooltip = L.Settings;
-        SetLinkTexts(_website, _config.WebsiteUrl, L.Website);
-        SetLinkTexts(_forum, _config.ForumUrl, L.Forum);
-        SetLinkTexts(_discord, _config.DiscordUrl, "Discord");
 
         _showNews?.Invoke();
     }
@@ -102,15 +98,18 @@ public sealed class MainForm : SkinnedForm
     protected override void LayoutControls()
     {
         _news.Bounds = R(NewsBox);
-        _news.Font = ArtFont(25f, FontStyle.Regular, "Segoe UI");
+        _news.Font = ArtFont(24f, FontStyle.Regular, "Segoe UI");
     }
 
-    protected override void PaintBackground(Graphics g) => PaintPanelTitle(g, Glyph.Megaphone, L.NewsTitle);
+    protected override void PaintBackground(Graphics g) => PaintPanelTitle(g, L.NewsTitle);
 
     protected override void PaintDynamic(Graphics g)
     {
-        var color = _failed ? Theme.Warning : Cream;
-        PaintProgress(g, _status(), _detail(), _fraction, color);
+        var color = _failed ? Theme.Warning : Gold;
+        PaintProgress(
+            g,
+            new ProgressView(_status(), color, _left(), _detail(), _fraction, _showStats, _speed, _timeLeft, _files)
+        );
         PaintVersion(g, $"Launcher v{SelfUpdater.CurrentVersion.ToString(3)}");
     }
 
@@ -118,8 +117,13 @@ public sealed class MainForm : SkinnedForm
 
     private async Task RunAsync(bool fullVerify, bool launchWhenDone)
     {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
         SetEnabled(_play, false);
-        SetEnabled(_verify, false);
         _failed = false;
         _cts = new CancellationTokenSource();
 
@@ -150,6 +154,8 @@ public sealed class MainForm : SkinnedForm
 
             _fraction = 1f;
             _detail = () => "";
+            _left = () => "";
+            _timeLeft = "--";
             var version = _manifest.Version;
             if (updated > 0)
             {
@@ -198,7 +204,7 @@ public sealed class MainForm : SkinnedForm
         }
         finally
         {
-            SetEnabled(_verify, true);
+            _busy = false;
         }
     }
 
@@ -268,7 +274,9 @@ public sealed class MainForm : SkinnedForm
             _stage = p.Stage;
             _speedStart = Environment.TickCount64;
             _speedStartBytes = p.Done;
-            _speedText = "";
+            _bytesPerSecond = 0;
+            _speed = "--";
+            _timeLeft = "--";
         }
 
         // Muitos eventos por segundo durante o download: redesenha no máximo a cada 50ms,
@@ -285,44 +293,73 @@ public sealed class MainForm : SkinnedForm
         {
             _fraction = 1f;
             _detail = () => "";
+            _left = () => "";
+            _timeLeft = "--";
             SetStatus(() => p.Status);
             return;
         }
 
+        _showStats = true;
         if (p.Total > 0)
         {
             _fraction = (float)Math.Clamp((double)p.Done / p.Total, 0, 1);
             if (p.IsBytes)
             {
-                var bytes = $"{Log.FormatBytes(p.Done)} / {Log.FormatBytes(p.Total)}{Speed(p.Done, now)}";
-                _detail = () => bytes;
+                string done = Log.FormatBytes(p.Done), total = Log.FormatBytes(p.Total);
+                _detail = () => L.BytesOf(done, total);
+                MeasureSpeed(p.Done, p.Total, now);
             }
             else
             {
-                _detail = () => L.FilesProgress(p.Done, p.Total);
+                _detail = () => "";
+                _files = $"{p.Done} / {p.Total}";
             }
+        }
+
+        if (p.FilesTotal > 0)
+        {
+            _files = $"{p.FilesDone} / {p.FilesTotal}";
+        }
+
+        if (p.CurrentFile is { } file)
+        {
+            var name = Path.GetFileName(file);
+            _left = () => $"{L.FileLabel}: {name}";
+        }
+        else if (p.Stage != UpdateStage.Downloading)
+        {
+            _left = () => "";
         }
 
         SetStatus(() => $"{L.Step((int)p.Stage + 1)} · {p.Status}");
     }
 
-    private string Speed(long done, long now)
+    /// <summary>Velocidade (janela de ~3s) e tempo restante do download.</summary>
+    private void MeasureSpeed(long done, long total, long now)
     {
         if (_stage != UpdateStage.Downloading)
         {
-            return "";
+            return;
         }
 
         // Janela de ~3s: a média desde o início ficaria inflada pelos bytes de downloads retomados.
         var seconds = (now - _speedStart) / 1000.0;
         if (seconds >= 3)
         {
-            _speedText = $" · {Log.FormatBytes((long)(Math.Max(0, done - _speedStartBytes) / seconds))}/s";
+            var current = Math.Max(0, done - _speedStartBytes) / seconds;
+            _bytesPerSecond = _bytesPerSecond <= 0 ? current : _bytesPerSecond * 0.6 + current * 0.4;
+            _speed = $"{Log.FormatBytes((long)_bytesPerSecond)}/s";
             _speedStart = now;
             _speedStartBytes = done;
         }
 
-        return _speedText;
+        _timeLeft = _bytesPerSecond > 1 ? FormatDuration((total - done) / _bytesPerSecond) : "--";
+    }
+
+    private static string FormatDuration(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(seconds)));
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}m" : t.TotalMinutes >= 1 ? $"{t.Minutes}m {t.Seconds:00}s" : $"{t.Seconds}s";
     }
 
     private void ShowSettings(Form owner, Rectangle buttonBounds)
@@ -339,16 +376,23 @@ public sealed class MainForm : SkinnedForm
             SavePrefs();
         };
 
+        var verify = new ToolStripMenuItem(L.VerifyFiles) { Enabled = !_busy, ToolTipText = L.VerifyTip };
+        verify.Click += (_, _) => _ = RunAsync(true, false);
+
+        menu.Items.Add(verify);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(auto);
         menu.Items.Add(CreateLanguageMenuItem());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.OpenGameFolder, null, (_, _) => Process.Start(new ProcessStartInfo(_installDir) { UseShellExecute = true }));
         menu.Items.Add(L.ViewLog, null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
+        AddLinkItems(menu, _config);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.Uninstall, null, (_, _) => Uninstall());
 
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
-        menu.Show(owner, new Point(buttonBounds.Right + 4, buttonBounds.Top));
+        menu.Show(owner, new Point(buttonBounds.Right, buttonBounds.Top - 4), ToolStripDropDownDirection.AboveLeft);
     }
 
     private void SavePrefs()

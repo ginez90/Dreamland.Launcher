@@ -15,11 +15,7 @@ public sealed class SetupForm : SkinnedForm
     private readonly CheckBox _startMenu;
     private readonly Label _privacy = new();
     private readonly SkinButton _install;
-    private readonly SkinButton _update;
     private readonly SkinButton _settings;
-    private readonly SkinButton _website;
-    private readonly SkinButton _forum;
-    private readonly SkinButton _discord;
 
     private Func<string> _status = () => L.ChooseFolderAndInstall;
 
@@ -54,12 +50,8 @@ public sealed class SetupForm : SkinnedForm
 
         Controls.AddRange([_intro, _folderLabel, _folder, _browse, _target, _desktop, _startMenu, _privacy]);
 
-        _install = AddButton(new SkinButton(MenuSlot(0), DoInstall) { Icon = Glyph.Download, Style = SkinButtonStyle.Primary });
-        _update = AddButton(new SkinButton(MenuSlot(1), () => { }) { Icon = Glyph.Sync, Enabled = false });
-        _settings = AddButton(new SkinButton(MenuSlot(2), () => { }) { Icon = Glyph.Settings, OnClickAt = ShowSettings });
-        _website = AddLink(3, config.WebsiteUrl, Glyph.Globe);
-        _forum = AddLink(4, config.ForumUrl, Glyph.People);
-        _discord = AddLink(5, config.DiscordUrl, Glyph.Chat);
+        _install = AddButton(new SkinButton(PrimarySlot, DoInstall) { Icon = Glyph.Download, Style = SkinButtonStyle.Primary });
+        _settings = AddButton(new SkinButton(GearSlot, () => { }) { Icon = Glyph.Settings, OnClickAt = ShowSettings });
 
         KeyDown += (_, e) =>
         {
@@ -88,57 +80,52 @@ public sealed class SetupForm : SkinnedForm
 
         _install.Label = L.Install;
         _install.Tooltip = L.InstallTip;
-        _update.Label = L.Update;
-        _update.Tooltip = L.AvailableAfterInstall;
-        _settings.Label = L.Settings;
         _settings.Tooltip = L.Settings;
-        SetLinkTexts(_website, _config.WebsiteUrl, L.Website);
-        SetLinkTexts(_forum, _config.ForumUrl, L.Forum);
-        SetLinkTexts(_discord, _config.DiscordUrl, "Discord");
     }
 
+    /// <summary>Formulário empilhado dentro do quadro da direita (o mesmo das novidades na tela principal).</summary>
     protected override void LayoutControls()
     {
-        var text = ArtFont(25f, FontStyle.Regular, "Segoe UI");
-        var bold = ArtFont(26f, FontStyle.Bold, "Segoe UI");
-        var small = ArtFont(21f, FontStyle.Regular, "Segoe UI");
+        var text = ArtFont(24f, FontStyle.Regular, "Segoe UI");
+        var bold = ArtFont(25f, FontStyle.Bold, "Segoe UI");
+        var small = ArtFont(20f, FontStyle.Regular, "Segoe UI");
 
-        int x = NewsBox.Left + 14, w = NewsBox.Width - 40, y = NewsBox.Top + 8;
+        int x = NewsBox.Left + 10, w = NewsBox.Width - 20, y = NewsBox.Top + 6;
 
         _intro.Font = small;
-        _intro.Bounds = R(x, y - 2, w, 58);
+        _intro.Bounds = R(x, y, w, 86);
 
         _folderLabel.Font = bold;
-        _folderLabel.Bounds = R(x, y + 58, w, 32);
+        _folderLabel.Bounds = R(x, y + 96, w, 34);
 
         _folder.Font = text;
-        _folder.Bounds = R(x, y + 92, w - 190, 36);
+        _folder.Bounds = R(x, y + 134, w - 136, 36);
 
-        _browse.Font = text;
-        _browse.Bounds = R(x + w - 176, y + 88, 176, 42);
+        _browse.Font = small;
+        _browse.Bounds = R(x + w - 126, y + 131, 126, 42);
 
         _target.Font = small;
-        _target.Bounds = R(x, y + 132, w, 28);
+        _target.Bounds = R(x, y + 180, w, 56);
 
         _desktop.Font = small;
         _desktop.AutoSize = false;
-        _desktop.Bounds = R(x, y + 160, w / 2, 36);
+        _desktop.Bounds = R(x, y + 242, w, 34);
         _startMenu.Font = small;
         _startMenu.AutoSize = false;
-        _startMenu.Bounds = R(x + w / 2, y + 160, w / 2, 36);
+        _startMenu.Bounds = R(x, y + 278, w, 34);
 
         _privacy.Font = small;
-        _privacy.Bounds = R(x, y + 198, w, 30);
+        _privacy.Bounds = R(x, y + 318, w, 64);
     }
 
     protected override void PaintBackground(Graphics g)
     {
-        PaintPanelTitle(g, Glyph.Download, L.InstallTitle);
+        PaintPanelTitle(g, L.InstallTitle);
     }
 
     protected override void PaintDynamic(Graphics g)
     {
-        PaintProgress(g, _status(), L.NoAdminNeeded, null, Cream);
+        PaintProgress(g, new ProgressView(_status(), Gold, Right: L.NoAdminNeeded));
         PaintVersion(g, $"Launcher v{SelfUpdater.CurrentVersion.ToString(3)}");
     }
 
@@ -153,9 +140,10 @@ public sealed class SetupForm : SkinnedForm
         var menu = CreateMenu();
         menu.Items.Add(L.ChangeInstallFolder, null, (_, _) => Browse());
         menu.Items.Add(CreateLanguageMenuItem());
+        AddLinkItems(menu, _config);
 
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
-        menu.Show(owner, new Point(buttonBounds.Right + 4, buttonBounds.Top));
+        menu.Show(owner, new Point(buttonBounds.Right, buttonBounds.Top - 4), ToolStripDropDownDirection.AboveLeft);
     }
 
     private void UpdateTarget()

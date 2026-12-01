@@ -54,7 +54,23 @@ public static class L
     public static string Website => T("Site", "Website", "Sitio web");
     public static string Forum => T("Fórum", "Forum", "Foro");
     public static string Soon(string name) => T($"{name} em breve", $"{name} coming soon", $"{name} próximamente");
-    public static string NewsTitle => T("Novidades da Atualização", "Update News", "Novedades de la actualización");
+    public static string NewsTitle => T("Avisos / Novidades", "Notices / News", "Avisos / Novedades");
+
+    /// <summary>Para maiúsculas e números no idioma atual.</summary>
+    public static System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.GetCultureInfo(Current switch
+    {
+        Language.English => "en-US",
+        Language.Spanish => "es-ES",
+        _ => "pt-BR"
+    });
+
+    // Área de progresso
+    public static string FileLabel => T("Arquivo", "File", "Archivo");
+    public static string SpeedLabel => T("Velocidade", "Speed", "Velocidad");
+    public static string TimeLeftLabel => T("Tempo restante", "Time left", "Tiempo restante");
+    public static string FilesLabel => T("Arquivos", "Files", "Archivos");
+    public static string BytesOf(string done, string total) => T($"{done} de {total}", $"{done} of {total}", $"{done} de {total}");
+    public static string VerifyFiles => T("Verificar e reparar arquivos", "Verify and repair files", "Verificar y reparar archivos");
     public static string Footer(string shard) => T($"Instalador Oficial do {shard}", $"Official {shard} Installer", $"Instalador oficial de {shard}");
 
     // Patch e Launch

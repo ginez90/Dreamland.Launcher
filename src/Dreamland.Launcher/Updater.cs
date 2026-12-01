@@ -17,8 +17,11 @@ public enum UpdateStage
 }
 
 /// <param name="IsBytes">true = Done/Total são bytes; false = quantidade de arquivos.</param>
+/// <param name="CurrentFile">Arquivo sendo baixado agora (só no download).</param>
+/// <param name="FilesDone">Arquivos já concluídos nesta etapa (no download, junto com FilesTotal).</param>
 public readonly record struct UpdateProgress(
-    UpdateStage Stage, string Status, long Done, long Total, bool IsBytes, string? Log = null
+    UpdateStage Stage, string Status, long Done, long Total, bool IsBytes, string? Log = null,
+    string? CurrentFile = null, int FilesDone = 0, int FilesTotal = 0
 );
 
 /// <summary>
@@ -249,6 +252,7 @@ public sealed class Updater
         var totalBytes = items.Sum(p => p.File.Size);
         var status = L.Downloading(items.Count);
         long doneBytes = 0;
+        var filesDone = 0;
 
         var downloaded = new List<PendingFile>();
         var failed = new List<(PendingFile, string)>();
@@ -256,7 +260,7 @@ public sealed class Updater
         var watch = Stopwatch.StartNew();
 
         Log.Info($"Download (rodada {round}): {items.Count} arquivo(s), {Log.FormatBytes(totalBytes)}.");
-        progress.Report(new UpdateProgress(UpdateStage.Downloading, status, 0, totalBytes, true));
+        progress.Report(new UpdateProgress(UpdateStage.Downloading, status, 0, totalBytes, true, FilesTotal: items.Count));
 
         // Registro periódico: se travar, o log mostra o total e quais arquivos estavam abertos.
         using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -303,7 +307,10 @@ public sealed class Updater
                         }
 
                         progress.Report(
-                            new UpdateProgress(UpdateStage.Downloading, status, Interlocked.Add(ref doneBytes, delta), totalBytes, true)
+                            new UpdateProgress(
+                                UpdateStage.Downloading, status, Interlocked.Add(ref doneBytes, delta), totalBytes, true,
+                                CurrentFile: item.File.Path, FilesDone: Volatile.Read(ref filesDone), FilesTotal: items.Count
+                            )
                         );
                     }
 
@@ -341,6 +348,8 @@ public sealed class Updater
                         {
                             active.Remove(item.File.Path);
                         }
+
+                        Interlocked.Increment(ref filesDone);
                     }
                 }
             ).ConfigureAwait(false);
@@ -358,7 +367,9 @@ public sealed class Updater
             }
         }
 
-        progress.Report(new UpdateProgress(UpdateStage.Downloading, status, totalBytes, totalBytes, true));
+        progress.Report(
+            new UpdateProgress(UpdateStage.Downloading, status, totalBytes, totalBytes, true, FilesDone: items.Count, FilesTotal: items.Count)
+        );
         Log.Info(
             $"Download (rodada {round}) terminou em {watch.Elapsed.TotalSeconds:0.0}s: " +
             $"{downloaded.Count} ok, {failed.Count} com falha."

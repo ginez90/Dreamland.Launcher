@@ -105,11 +105,17 @@ Edite `src\Dreamland.Launcher\launcher.json` **antes de compilar**. Ele é embut
 ```
 
 Um `launcher.json` ao lado do .exe sobrescreve o embutido (útil para testar com outro servidor).
-Os botões Website, Fórum e Discord abrem esses links; um link vazio desativa o botão.
+Website, Fórum e Discord ficam no menu da engrenagem; um link vazio some do menu.
 
-O launcher não embute nenhuma imagem. A janela inteira é desenhada em código por `SkinnedForm`
-(fundo, moldura, nome do shard, painéis, barra de progresso e rodapé); os ícones dos botões são
-glifos da fonte Segoe MDL2 Assets, que já vem no Windows. As posições ficam no topo de `SkinnedForm.cs`.
+O fundo da janela é a arte do ChaosAge, embutida como `src\Dreamland.Launcher\skin.png` (1536x1024):
+moldura, logo, quadro "Avisos / Novidades", trilho da barra e os ícones de velocidade, tempo e arquivos.
+O launcher desenha por cima, em tempo real, o título da etapa, o arquivo atual, os bytes, a barra com a
+porcentagem, as estatísticas, o título do quadro (no idioma escolhido) e os botões Jogar/Instalar e
+engrenagem. As posições de cada coisa na arte ficam no topo de `SkinnedForm.cs`.
+
+O `skin.png` é gerado a partir da arte original, que traz textos de exemplo ("0%", "Arquivo: -" etc.):
+`.\tools\clean-skin.ps1 "C:\caminho\da\arte.png"` apaga esses textos e esvazia a barra. Rode de novo
+se trocar a arte (precisa ter 1536x1024 e o mesmo layout).
 
 O ícone `src\Dreamland.Launcher\icon.ico` também é gerado: `.\tools\make-icon.ps1` desenha as
 iniciais do `shardName` em dourado sobre fundo escuro. Não troque por arte de terceiros (logos ou

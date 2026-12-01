@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -10,18 +10,18 @@
     <RootNamespace>Dreamland.Launcher</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
 
-    <!-- Versão do launcher. No CI ela vem da tag (v1.2.3); aqui é só o padrão de builds locais. -->
-    <Version>1.0.8</Version>
+    <!-- VersÃ£o do launcher. No CI ela vem da tag (v1.2.3); aqui Ã© sÃ³ o padrÃ£o de builds locais. -->
+    <Version>1.0.9</Version>
 
-    <!-- A SignPath só assina se estes metadados baterem com o projeto e a release. -->
+    <!-- A SignPath sÃ³ assina se estes metadados baterem com o projeto e a release. -->
     <Product>Dreamland Launcher</Product>
     <Company>Dreamland</Company>
     <Description>Dreamland Launcher - install, patch and launch</Description>
     <Copyright>Copyright (c) Dreamland Launcher contributors</Copyright>
-    <!-- Sem "+<commit>" na ProductVersion: precisa ser exatamente a versão da release. -->
+    <!-- Sem "+<commit>" na ProductVersion: precisa ser exatamente a versÃ£o da release. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
-    <!-- Um único .exe que roda sem o jogador instalar o .NET. -->
+    <!-- Um Ãºnico .exe que roda sem o jogador instalar o .NET. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -30,7 +30,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
-  <!-- Ícone fixo do launcher: os jogadores reconhecem o atalho por ele. Não trocar entre versões. -->
+  <!-- Ãcone fixo do launcher: os jogadores reconhecem o atalho por ele. NÃ£o trocar entre versÃµes. -->
   <PropertyGroup Condition="Exists('icon.ico')">
     <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>
@@ -39,10 +39,12 @@
     <ProjectReference Include="..\Dreamland.Shared\Dreamland.Shared.csproj" />
   </ItemGroup>
 
-  <!-- Embutido: o jogador baixa só o .exe. Edite antes de compilar a versão de distribuição. -->
+  <!-- Embutido: o jogador baixa sÃ³ o .exe. Edite antes de compilar a versÃ£o de distribuiÃ§Ã£o. -->
   <ItemGroup>
     <None Remove="launcher.json" />
     <EmbeddedResource Include="launcher.json" LogicalName="launcher.json" />
+    <!-- Arte do launcher (gerada por tools/clean-skin.ps1 a partir da arte original). -->
+    <EmbeddedResource Include="skin.png" LogicalName="skin.png" />
     
   </ItemGroup>
 
